@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>閉店後の書店からの脱出</title>
+<meta name="description" content="閉店後の書店を歩き回る3D脱出ゲーム。三毛猫のソラと一緒に、鍵と手がかりを集めて夜の本屋から脱出しよう。">
+<style>
+:root{
+  --ink:#ece6d8;--ink-dim:#9aa0b4;--night:#0e1017;--panel:rgba(20,23,34,0.88);
+  --paper:#f5f0e4;--amber:#efb027;--amber-deep:#b97f12;--line:rgba(236,230,216,0.16);
+}
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+html,body{height:100%;overflow:hidden;background:var(--night);}
+body{font-family:"Hiragino Kaku Gothic ProN","Yu Gothic",system-ui,sans-serif;color:var(--ink);touch-action:none;}
+#stage{position:fixed;inset:0;}
+#c3d{width:100%;height:100%;display:block;touch-action:none;}
+.bar{position:fixed;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top) + 8px) 12px 8px;
+  display:flex;align-items:center;gap:8px;background:linear-gradient(rgba(14,16,23,0.85),rgba(14,16,23,0));pointer-events:none;}
+.bar .goal{font-size:13px;font-weight:600;color:var(--amber);line-height:1.4;}
+.bar .goal::before{content:"目標 ";font-size:10px;letter-spacing:2px;color:var(--ink-dim);display:block;}
+#inv{position:fixed;top:calc(env(safe-area-inset-top) + 58px);left:12px;display:flex;gap:6px;flex-wrap:wrap;max-width:70%;pointer-events:none;}
+#inv span{font-size:11px;background:rgba(239,176,39,0.16);color:var(--amber);border:1px solid rgba(239,176,39,0.35);
+  padding:3px 9px;border-radius:999px;}
+#msg{position:fixed;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 150px);
+  background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px 14px;
+  font-size:13.5px;line-height:1.7;backdrop-filter:blur(6px);pointer-events:none;}
+#steps{position:fixed;right:12px;top:calc(env(safe-area-inset-top) + 12px);font-size:11px;color:var(--ink-dim);}
+#dpad{position:fixed;left:14px;bottom:calc(env(safe-area-inset-bottom) + 16px);
+  display:grid;grid-template-columns:repeat(3,54px);grid-template-rows:repeat(2,54px);gap:6px;}
+#dpad button{font-size:20px;color:var(--ink);background:rgba(236,230,216,0.12);border:1px solid var(--line);
+  border-radius:14px;touch-action:none;}
+#dpad button:active{background:rgba(239,176,39,0.3);}
+#catBtn{position:fixed;right:14px;bottom:calc(env(safe-area-inset-bottom) + 16px);
+  font-size:13px;font-weight:600;color:var(--night);background:var(--amber);border:none;border-radius:999px;
+  padding:14px 18px;box-shadow:0 4px 14px rgba(0,0,0,0.4);}
+#catBtn:active{background:var(--amber-deep);}
+.modal{position:fixed;inset:0;background:rgba(8,10,16,0.72);display:none;align-items:center;justify-content:center;z-index:20;}
+.card{background:#171a26;border:1px solid var(--line);border-radius:16px;padding:20px;width:min(300px,86vw);text-align:center;}
+.card h2{font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-size:19px;font-weight:600;margin-bottom:8px;}
+.card p{font-size:13px;color:var(--ink-dim);line-height:1.8;margin-bottom:14px;}
+.card button{font-size:14px;font-weight:600;padding:11px 18px;border-radius:12px;border:1px solid var(--line);
+  background:rgba(236,230,216,0.1);color:var(--ink);width:100%;}
+.card button.primary{background:var(--amber);color:var(--night);border:none;}
+#padgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-top:10px;}
+#padgrid button{padding:13px 0;font-size:16px;width:auto;}
+#padDisp{background:rgba(14,16,23,0.9);border:1px solid var(--line);border-radius:10px;padding:9px;
+  font-family:ui-monospace,monospace;font-size:22px;letter-spacing:8px;min-height:44px;}
+#padHint{font-size:12px;margin:8px 0 0;display:flex;justify-content:center;gap:6px;font-weight:600;}
+#title{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 30%,#1c2133 0%,var(--night) 70%);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:30;padding:24px;text-align:center;}
+#title .lamp{width:10px;height:10px;border-radius:50%;background:#0f6e56;box-shadow:0 0 18px 6px rgba(15,110,86,0.7);margin-bottom:26px;}
+#title h1{font-family:"Hiragino Mincho ProN","Yu Mincho",serif;font-size:clamp(26px,7vw,40px);font-weight:600;
+  letter-spacing:0.14em;line-height:1.6;writing-mode:horizontal-tb;}
+#title h1 small{display:block;font-size:12px;letter-spacing:0.5em;color:var(--ink-dim);margin-bottom:10px;font-family:system-ui,sans-serif;font-weight:400;}
+#title p{font-size:13px;color:var(--ink-dim);line-height:2;margin:22px 0 30px;max-width:300px;}
+#title button{font-size:15px;font-weight:600;color:var(--night);background:var(--paper);border:none;
+  border-radius:999px;padding:15px 46px;letter-spacing:0.2em;}
+@media (min-width:700px){
+  #msg{left:50%;right:auto;transform:translateX(-50%);width:520px;}
+}
+</style>
+</head>
+<body>
+<div id="stage"><canvas id="c3d"></canvas></div>
+<div class="bar"><div class="goal" id="goal"></div></div>
+<div id="steps"></div>
+<div id="inv"></div>
+<div id="msg"></div>
+<div id="dpad">
+  <button data-d="f" style="grid-column:2;grid-row:1" aria-label="前へ">▲</button>
+  <button data-d="l" style="grid-column:1;grid-row:2" aria-label="左へ">◀</button>
+  <button data-d="b" style="grid-column:2;grid-row:2" aria-label="後ろへ">▼</button>
+  <button data-d="r" style="grid-column:3;grid-row:2" aria-label="右へ">▶</button>
+</div>
+<button id="catBtn">ソラに聞く</button>
+
+<div class="modal" id="padModal"><div class="card">
+  <p style="margin-bottom:8px;">電子ロック キーパッド</p>
+  <div id="padDisp"></div>
+  <div id="padHint"></div>
+  <div id="padgrid"></div>
+  <button id="padClose" style="margin-top:8px;font-size:13px;">閉じる</button>
+</div></div>
+
+<div class="modal" id="winModal"><div class="card">
+  <h2>脱出成功</h2>
+  <p id="winText"></p>
+  <button class="primary" id="btnRetry">もう一度遊ぶ</button>
+</div></div>
+
+<div id="title">
+  <div class="lamp"></div>
+  <h1><small>MIDNIGHT BOOKSTORE</small>閉店後の書店からの脱出</h1>
+  <p>棚卸しの途中、店に閉じ込められてしまった。<br>
+  画面をなぞって見回し、左下のボタンで歩く。<br>
+  気になる物に近づいてタップで調べよう。<br>
+  困ったときは、三毛猫のソラが助けてくれる。</p>
+  <button id="btnStart">はじめる</button>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+var CODE='8264';
+var S;
+function initState(){S={catMoved:false,smallKey:false,drawerOpen:false,light:false,lostHeld:false,placed:false,backKey:false,backUnlocked:false,power:false,dig:{R:false,B:false,G:false,Y:false},poster:false,escaped:false,steps:0,pad:'',msg:'午後10時すぎ。棚卸しの途中で店に閉じ込められた。ブレーカーが落ちているのか、非常灯だけが緑色に光っている。正面扉の電子ロックも沈黙したままだ。'};}
+initState();
+
+var AC;
+function tone(f,d,t,v){try{if(!AC)return;var o=AC.createOscillator(),g=AC.createGain();o.type=t||'sine';o.frequency.value=f;g.gain.setValueAtTime(v||0.07,AC.currentTime);g.gain.exponentialRampToValueAtTime(0.0001,AC.currentTime+d);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d);}catch(e){}}
+function sPick(){tone(660,0.12);setTimeout(function(){tone(880,0.16);},90);}
+function sUnlock(){tone(200,0.18,'triangle');setTimeout(function(){tone(320,0.24,'triangle');},110);}
+function sErr(){tone(170,0.22,'square',0.045);}
+function sWin(){[523,659,784,1047].forEach(function(f,i){setTimeout(function(){tone(f,0.32);},i*140);});}
+function sMeow(){tone(720,0.16,'sine',0.055);setTimeout(function(){tone(500,0.2,'sine',0.045);},110);}
+
+var canvas=document.getElementById('c3d');
+var renderer=new THREE.WebGLRenderer({canvas:canvas,antialias:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+renderer.setClearColor(0x0e1017);
+var scene=new THREE.Scene();
+scene.fog=new THREE.Fog(0x0e1017,12,24);
+var camera=new THREE.PerspectiveCamera(62,1,0.1,60);
+camera.rotation.order='YXZ';scene.add(camera);
+var player={x:0,z:3.6,yaw:Math.PI,pitch:0};
+
+var amb=new THREE.AmbientLight(0xcfe0e8,0.26);scene.add(amb);
+var warm=new THREE.PointLight(0xffd9a0,0.5,18);warm.position.set(-1,3.2,-0.5);scene.add(warm);
+var em=new THREE.PointLight(0x9fe1cb,0.55,9);em.position.set(1.3,3.2,4.3);scene.add(em);
+var em2=new THREE.PointLight(0x9fe1cb,0.4,7);em2.position.set(3.9,3.0,-4.6);scene.add(em2);
+var byLight=new THREE.PointLight(0xffe4b8,0,8);byLight.position.set(3.7,3.0,-7);scene.add(byLight);
+var flash=new THREE.SpotLight(0xfff3d6,0,14,0.5,0.4,1);
+camera.add(flash);flash.position.set(0,0,0.1);
+var ftgt=new THREE.Object3D();ftgt.position.set(0,0,-2);camera.add(ftgt);flash.target=ftgt;
+var ceilMats=[];
+[-3,0.5,4].forEach(function(x){var m=new THREE.MeshBasicMaterial({color:0x2a2d38});ceilMats.push(m);var f=new THREE.Mesh(new THREE.BoxGeometry(1.4,0.08,0.4),m);f.position.set(x,3.52,-0.5);scene.add(f);});
+var byMat=new THREE.MeshBasicMaterial({color:0x2a2d38});ceilMats.push(byMat);
+var byF=new THREE.Mesh(new THREE.BoxGeometry(1.2,0.08,0.35),byMat);byF.position.set(3.7,3.52,-7);scene.add(byF);
+
+var picks=[],blockers=[];
+function mat(c){return new THREE.MeshLambertMaterial({color:c});}
+function box(w,h,d,c,x,y,z,parent,id){var m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat(c));m.position.set(x,y,z);(parent||scene).add(m);if(id){m.userData.id=id;picks.push(m);}return m;}
+function block(x1,z1,x2,z2){blockers.push([x1-0.32,z1-0.32,x2+0.32,z2+0.32]);}
+function vtex(t,bg,fg){var c=document.createElement('canvas');c.width=64;c.height=256;var g=c.getContext('2d');g.fillStyle=bg;g.fillRect(0,0,64,256);g.fillStyle=fg;var n=t.length,s=Math.min(42,212/n);g.font='500 '+s+'px sans-serif';g.textAlign='center';g.textBaseline='middle';var y0=128-(n-1)*s*1.06/2;for(var i=0;i<n;i++)g.fillText(t[i],32,y0+i*s*1.06);g.fillRect(6,14,52,2);g.fillRect(6,240,52,2);return new THREE.CanvasTexture(c);}
+function htex(lines,w,h,fs,bg,fg){var c=document.createElement('canvas');c.width=w;c.height=h;var g=c.getContext('2d');g.fillStyle=bg;g.fillRect(0,0,w,h);g.fillStyle=fg;g.font='500 '+fs+'px sans-serif';g.textAlign='center';g.textBaseline='middle';var n=lines.length;for(var i=0;i<n;i++)g.fillText(lines[i],w/2,h/2+(i-(n-1)/2)*fs*1.25);return new THREE.CanvasTexture(c);}
+function ctex(t,bg,fg){var c=document.createElement('canvas');c.width=128;c.height=256;var g=c.getContext('2d');g.fillStyle=bg;g.fillRect(0,0,128,256);g.strokeStyle=fg;g.lineWidth=4;g.strokeRect(10,10,108,236);g.fillStyle=fg;var n=t.length,s=Math.min(34,190/n);g.font='500 '+s+'px sans-serif';g.textAlign='center';g.textBaseline='middle';var y0=128-(n-1)*s*1.08/2;for(var i=0;i<n;i++)g.fillText(t[i],64,y0+i*s*1.08);return new THREE.CanvasTexture(c);}
+
+var PAL=[[0xe24b4a,'#e24b4a','#fff'],[0xd85a30,'#d85a30','#fff'],[0x378add,'#378add','#fff'],[0x639922,'#639922','#fff'],[0x1d9e75,'#1d9e75','#fff'],[0x534ab7,'#534ab7','#fff'],[0xd4537e,'#d4537e','#fff'],[0xefb027,'#efb027','#4a2d02'],[0x5f5e5a,'#5f5e5a','#fff'],[0x0c447c,'#0c447c','#fff']];
+function mkBook(title,x,y,z,parent){
+  var p=PAL[Math.floor(Math.random()*PAL.length)];
+  var w=0.17+Math.random()*0.05,h=0.62+Math.random()*0.16;
+  var side=mat(p[0]);
+  var m=new THREE.Mesh(new THREE.BoxGeometry(w,h,0.48),[side,side,side,side,new THREE.MeshLambertMaterial({map:vtex(title,p[1],p[2])}),side]);
+  m.position.set(x+w/2,y+h/2,z);m.userData.id='book';m.userData.t=title;
+  parent.add(m);picks.push(m);return w;
+}
+
+box(12,0.2,10,0x7c5c42,0,-0.1,0);box(4.5,0.2,4,0x6e523b,3.75,-0.1,-7);
+box(12,0.2,10,0xd8d0c0,0,3.6,0);box(4.5,0.2,4,0xc8c0b0,3.75,3.6,-7);
+box(0.2,3.6,10,0xece2d0,-6,1.8,0);box(0.2,3.6,14,0xece2d0,6,1.8,-2);
+box(9,3.6,0.2,0xe8decb,-1.5,1.8,-5);box(1.4,3.6,0.2,0xe8decb,5.3,1.8,-5);
+box(9,0.7,0.2,0xe8decb,-1.5,3.25,-5);
+box(4.5,3.6,0.2,0xe0d6c3,3.75,1.8,-9);box(0.2,3.6,4,0xe0d6c3,1.5,1.8,-7);
+box(4,3.6,0.2,0xece2d0,-4,1.8,5);box(3.4,3.6,0.2,0xece2d0,4.3,1.8,5);
+box(2.6,0.5,0.2,0xece2d0,1.3,3.35,5);
+
+var frontDoor=box(1.6,3.1,0.12,0x9db8c9,1.3,1.55,5,null,'glass');
+frontDoor.material.transparent=true;frontDoor.material.opacity=0.5;
+box(1.9,3.3,0.1,0x4a3320,1.3,1.6,5.06);
+var win1=box(1.6,2.0,0.1,0xa8c4d6,-3.8,1.9,4.95,null,'window');
+win1.material.transparent=true;win1.material.opacity=0.55;
+var moon=new THREE.Mesh(new THREE.PlaneGeometry(1.7,2.2),new THREE.MeshBasicMaterial({color:0x9db8d6,transparent:true,opacity:0.15}));
+moon.rotation.x=-Math.PI/2;moon.position.set(-3.8,0.02,3.7);scene.add(moon);
+var closed=new THREE.Mesh(new THREE.PlaneGeometry(0.8,0.55),new THREE.MeshLambertMaterial({map:htex(['本日の営業は','終了しました'],256,128,26,'#f5f0e4','#4a3320')}));
+closed.position.set(1.3,1.75,4.92);closed.rotation.y=Math.PI;closed.userData.id='closed';scene.add(closed);picks.push(closed);
+function exitSign(x,y,z){var s=new THREE.Mesh(new THREE.BoxGeometry(0.85,0.32,0.1),new THREE.MeshBasicMaterial({map:htex(['非常口'],256,96,52,'#0f6e56','#eafff7')}));s.position.set(x,y,z);scene.add(s);}
+exitSign(1.3,3.35,4.85);exitSign(3.95,3.2,-4.85);
+var kp=box(0.42,0.6,0.1,0x2c2c2a,2.6,1.5,4.9,null,'keypad');
+var kpLamp=new THREE.Mesh(new THREE.BoxGeometry(0.28,0.08,0.04),new THREE.MeshBasicMaterial({color:0x3a3d45}));
+kpLamp.position.set(2.6,1.68,4.84);scene.add(kpLamp);
+
+var backDoor=new THREE.Group();
+box(1.5,3.0,0.12,0x6b4b33,0.75,1.5,0,backDoor,'backdoor');
+var bdp=new THREE.Mesh(new THREE.PlaneGeometry(0.7,0.3),new THREE.MeshLambertMaterial({map:htex(['関係者以外','立入禁止'],256,128,28,'#e8e0d0','#a32d2d')}));
+bdp.position.set(0.75,2.1,0.08);backDoor.add(bdp);
+box(0.1,0.1,0.2,0xd0c090,1.35,1.4,0,backDoor);
+backDoor.position.set(3.2,0,-5);scene.add(backDoor);
+
+var GEN={bungei:['硝子の航跡','夜明けの図書室','猫と月曜日','雨のち古書店','遠い汽笛','白い山脈','春の名残','静かな水面','手紙の樹','銀の栞','眠る街','最終便の客'],
+bunko:['探偵と紅茶','密室の花園','消えた蔵書票','真夜中の書架','七番目の噓','影の帳簿','迷宮の司書','冬の来訪者','青い封筒','時計塔の謎'],
+jido:['そらのくじら','もりのゆうびん','ちいさなふね','ほしのこども','かえるのがっこう','つきのぼうけん'],
+jitsuyo:['珈琲の教科書','はじめての盆栽','週末の山歩き','家庭の製本術','発酵のある暮らし','数字に強くなる','文具の選び方','夜の写真術']};
+function shelfT(x,z,rotY,label,titles){
+  var g=new THREE.Group();
+  [0.06,1.0,1.9,2.8].forEach(function(y){box(3,0.12,0.8,0x5f4430,0,y,0,g);});
+  box(0.12,3.1,0.8,0x4a3320,-1.45,1.55,0,g);box(0.12,3.1,0.8,0x4a3320,1.45,1.55,0,g);
+  box(3,3.0,0.1,0x3d2a1a,0,1.5,-0.33,g);
+  var cx=-1.28;
+  while(cx<1.2){var bw=0.15+Math.random()*0.08,bh=0.55+Math.random()*0.2;
+    box(bw,bh,0.46,PAL[Math.floor(Math.random()*10)][0],cx+bw/2,0.12+bh/2,0.02,g);cx+=bw+0.03;}
+  var rows=[1.06,1.96],ri=0;cx=-1.28;
+  for(var i=0;i<titles.length;i++){var w=mkBook(titles[i],cx,rows[ri],0.02,g);cx+=w+0.045;
+    if(cx>1.05){cx=-1.28;ri++;if(ri>=rows.length)break;}}
+  var pl=new THREE.Mesh(new THREE.BoxGeometry(1.1,0.32,0.06),new THREE.MeshLambertMaterial({map:htex([label],256,96,50,'#4a3320','#f5ead6')}));
+  pl.position.set(0,3.15,0.4);g.add(pl);
+  g.position.set(x,0,z);g.rotation.y=rotY;scene.add(g);return g;
+}
+var jidoG=shelfT(-4.2,-4.4,0,'児童書',GEN.jido);
+shelfT(-1.2,-4.4,0,'実用書',GEN.jitsuyo);
+shelfT(-5.4,-2.2,Math.PI/2,'文芸',GEN.bungei);
+var bunkoG=shelfT(-5.4,0.8,Math.PI/2,'文庫',GEN.bunko);
+block(-5.7,-4.9,0.3,-3.9);block(-6,-3.7,-4.9,2.3);
+
+var lostSide=mat(0xd4537e);
+var lost=new THREE.Mesh(new THREE.BoxGeometry(0.3,0.66,0.48),[lostSide,lostSide,lostSide,lostSide,new THREE.MeshLambertMaterial({map:vtex('ねこのパンや','#d4537e','#fff')}),lostSide]);
+lost.position.set(0.62,2.32,0.08);lost.rotation.z=Math.PI;lost.userData.id='lost';
+bunkoG.add(lost);picks.push(lost);
+var slot=new THREE.Mesh(new THREE.BoxGeometry(0.34,0.68,0.5),new THREE.MeshBasicMaterial({color:0xefb027,wireframe:true}));
+slot.position.set(0.8,1.42,0.02);slot.userData.id='slot';jidoG.add(slot);picks.push(slot);
+
+var fairT=new THREE.Group();
+box(2.4,0.55,1.1,0x6b4b33,0,0.28,0,fairT);
+box(2.5,0.06,1.2,0x4a3320,0,0.58,0,fairT);
+var FB=[['紅の航路','#e24b4a','bookR'],['深海図書館','#378add','bookB'],['苔と暮らす','#639922','bookG'],['ひまわり通り三丁目','#efb027','bookY']];
+FB.forEach(function(b,i){
+  var side=mat(parseInt(b[1].slice(1),16));
+  var m=new THREE.Mesh(new THREE.BoxGeometry(0.5,0.74,0.08),[side,side,side,side,new THREE.MeshLambertMaterial({map:ctex(b[0],b[1],b[1]==='#efb027'?'#4a2d02':'#ffffff')}),side]);
+  m.position.set(-0.85+i*0.57,0.98,0.15);m.rotation.x=-0.18;
+  m.userData.id=b[2];fairT.add(m);picks.push(m);
+});
+var pop=new THREE.Mesh(new THREE.PlaneGeometry(0.85,0.45),new THREE.MeshLambertMaterial({map:htex(['新刊フェア','色で巡る物語'],256,128,27,'#fff8ec','#993c1d')}));
+pop.position.set(0,0.85,0.62);pop.rotation.x=-0.25;pop.userData.id='poster';fairT.add(pop);picks.push(pop);
+fairT.position.set(0.9,0,-2.4);scene.add(fairT);block(-0.4,-3.0,2.2,-1.8);
+fairT.userData.id='poster';
+
+var wallP=new THREE.Group();wallP.userData.id='poster';
+box(1.3,1.8,0.06,0xf5f0e4,0,0,0,wallP);
+var pt=new THREE.Mesh(new THREE.PlaneGeometry(1.1,0.3),new THREE.MeshLambertMaterial({map:htex(['色で巡る物語'],256,72,40,'#f5f0e4','#4a3320')}));
+pt.position.set(0,0.68,0.05);wallP.add(pt);
+[['#e24b4a',0.36],['#378add',0.02],['#639922',-0.32],['#efb027',-0.66]].forEach(function(p){
+  var s=new THREE.Mesh(new THREE.PlaneGeometry(0.9,0.24),new THREE.MeshLambertMaterial({color:p[0]}));
+  s.position.set(0,p[1],0.04);wallP.add(s);});
+wallP.position.set(-5.9,1.9,3.2);wallP.rotation.y=Math.PI/2;scene.add(wallP);picks.push(wallP);
+
+var stackT=new THREE.Group();stackT.userData.id='stack';
+box(1.7,0.5,1.2,0x6b4b33,0,0.25,0,stackT);box(1.8,0.06,1.3,0x4a3320,0,0.53,0,stackT);
+[['眠る街','#534ab7',-0.5],['銀の栞','#1d9e75',0.05],['猫と月曜日','#d4537e',0.6]].forEach(function(s){
+  for(var k=0;k<4;k++)box(0.44,0.055,0.6,0xf0e8da,s[2],0.59+k*0.055,0,stackT);
+  var pm=mat(parseInt(s[1].slice(1),16));
+  var top=new THREE.Mesh(new THREE.BoxGeometry(0.44,0.055,0.6),[pm,pm,new THREE.MeshLambertMaterial({map:ctex(s[0],s[1],'#fff')}),pm,pm,pm]);
+  top.position.set(s[2],0.83,0);top.userData.id='stack';stackT.add(top);
+});
+stackT.position.set(-1.7,0,1.3);stackT.rotation.y=0.25;scene.add(stackT);picks.push(stackT);
+block(-2.6,0.6,-0.8,2.0);
+
+var counter=new THREE.Group();
+box(2.6,1.0,1.1,0x6e4a30,0,0.5,0,counter);box(2.8,0.1,1.3,0x4a3320,0,1.05,0,counter);
+var drw=box(0.8,0.35,0.08,0x7d573a,-0.5,0.55,-0.6,counter,'drawer');
+box(0.2,0.04,0.06,0xd0c090,-0.5,0.55,-0.66,counter);
+box(0.5,0.38,0.42,0x3a3a38,0.6,1.29,0,counter,'register');
+counter.position.set(4.4,0,1.2);counter.rotation.y=Math.PI/2;scene.add(counter);
+block(3.7,0,5.1,2.7);
+var plantG=new THREE.Group();plantG.userData.id='plant';
+var pot=new THREE.Mesh(new THREE.CylinderGeometry(0.24,0.18,0.36,10),mat(0xd85a30));pot.position.y=0.18;plantG.add(pot);
+var lv=new THREE.Mesh(new THREE.SphereGeometry(0.38,10,8),mat(0x639922));lv.position.y=0.72;plantG.add(lv);
+plantG.position.set(5.4,0,4.2);scene.add(plantG);picks.push(plantG);
+
+var cushion=box(0.7,0.12,0.7,0x9fbcd6,3.2,0.06,3.8,null,'cushion');
+var keyM=new THREE.Group();keyM.userData.id='skey';
+box(0.16,0.05,0.16,0xefb027,0,0,0,keyM);box(0.2,0.04,0.06,0xefb027,0.14,0,0,keyM);
+keyM.position.set(3.2,0.16,3.8);keyM.visible=false;scene.add(keyM);picks.push(keyM);
+
+var WHT=mat(0xf2ede2),ORG=mat(0xcf7a3a),BLK=mat(0x3a3a38);
+var cat=new THREE.Group();cat.userData.id='cat';
+var cb=new THREE.Mesh(new THREE.SphereGeometry(0.3,12,10),WHT);cb.scale.set(1.35,0.8,0.9);cb.position.y=0.26;cat.add(cb);
+var p1=new THREE.Mesh(new THREE.SphereGeometry(0.17,10,8),ORG);p1.scale.set(1.2,0.7,1.0);p1.position.set(-0.08,0.43,0.12);cat.add(p1);
+var p2=new THREE.Mesh(new THREE.SphereGeometry(0.15,10,8),BLK);p2.scale.set(1.1,0.7,1.0);p2.position.set(0.16,0.44,-0.11);cat.add(p2);
+var p3=new THREE.Mesh(new THREE.SphereGeometry(0.12,10,8),ORG);p3.scale.set(1.0,0.8,1.0);p3.position.set(-0.32,0.32,-0.14);cat.add(p3);
+var chd=new THREE.Mesh(new THREE.SphereGeometry(0.19,12,10),WHT);chd.position.set(0.42,0.5,0);cat.add(chd);
+var hp1=new THREE.Mesh(new THREE.SphereGeometry(0.1,10,8),ORG);hp1.position.set(0.4,0.6,0.1);cat.add(hp1);
+var hp2=new THREE.Mesh(new THREE.SphereGeometry(0.085,10,8),BLK);hp2.position.set(0.45,0.58,-0.09);cat.add(hp2);
+var e1=new THREE.Mesh(new THREE.ConeGeometry(0.06,0.13,6),BLK);e1.position.set(0.38,0.68,-0.09);cat.add(e1);
+var e2=new THREE.Mesh(new THREE.ConeGeometry(0.06,0.13,6),ORG);e2.position.set(0.38,0.68,0.09);cat.add(e2);
+var nose=new THREE.Mesh(new THREE.SphereGeometry(0.025,6,6),mat(0xd4537e));nose.position.set(0.6,0.48,0);cat.add(nose);
+[[-0.44,0.34,ORG],[-0.54,0.46,BLK],[-0.58,0.6,ORG]].forEach(function(t){
+  var s=new THREE.Mesh(new THREE.SphereGeometry(0.06,8,6),t[2]);s.position.set(t[0],t[1],0);cat.add(s);});
+cat.position.set(3.2,0.1,3.8);cat.rotation.y=2.2;scene.add(cat);picks.push(cat);
+var catTarget=null;
+
+var brd=new THREE.Mesh(new THREE.PlaneGeometry(1.5,1.0),new THREE.MeshLambertMaterial({map:htex(['スタッフ連絡板','・ソラのお昼寝クッション新調','・棚の整理は今夜中に'],512,256,28,'#d9cba8','#4a3320')}));
+brd.position.set(5.89,1.8,-1.5);brd.rotation.y=-Math.PI/2;brd.userData.id='board';scene.add(brd);picks.push(brd);
+var ck=document.createElement('canvas');ck.width=128;ck.height=128;var cg=ck.getContext('2d');
+cg.fillStyle='#f5f0e4';cg.beginPath();cg.arc(64,64,60,0,7);cg.fill();cg.strokeStyle='#4a3320';cg.lineWidth=5;cg.stroke();
+cg.lineWidth=6;cg.beginPath();cg.moveTo(64,64);cg.lineTo(64+Math.sin(5.34)*30,64-Math.cos(5.34)*30);cg.stroke();
+cg.lineWidth=4;cg.beginPath();cg.moveTo(64,64);cg.lineTo(64+Math.sin(1.26)*46,64-Math.cos(1.26)*46);cg.stroke();
+var clk=new THREE.Mesh(new THREE.PlaneGeometry(0.7,0.7),new THREE.MeshLambertMaterial({map:new THREE.CanvasTexture(ck),transparent:true}));
+clk.position.set(5.89,2.9,0.4);clk.rotation.y=-Math.PI/2;clk.userData.id='clock';scene.add(clk);picks.push(clk);
+
+var desk=new THREE.Group();
+box(1.8,0.09,0.9,0x7c5c42,0,0.9,0,desk);
+box(0.08,0.9,0.8,0x4a3320,-0.8,0.45,0,desk);box(0.08,0.9,0.8,0x4a3320,0.8,0.45,0,desk);
+var dsk=box(1.7,0.35,0.85,0x7c5c42,0,0.65,0,desk);dsk.userData.id='desk';picks.push(dsk);
+var diary=box(0.45,0.08,0.32,0x793c1d,0.35,0.99,0.1,desk,'diary');diary.rotation.y=0.4;
+desk.position.set(3.0,0,-8.4);scene.add(desk);block(2.0,-8.9,4.0,-7.9);
+var bxg=new THREE.Group();bxg.userData.id='boxes';
+box(0.9,0.6,0.9,0xc9a76a,0,0.3,0,bxg);box(0.8,0.55,0.8,0xbd9b5e,0.1,0.87,0.05,bxg);
+bxg.position.set(5.3,0,-7.6);scene.add(bxg);picks.push(bxg);block(4.7,-8.2,5.9,-6.8);
+var panel=box(0.55,0.75,0.1,0x5f5e5a,4.7,1.7,-8.83,null,'breaker');
+var lever=box(0.12,0.3,0.1,0xe24b4a,4.7,1.55,-8.75,null,'breaker');
+
+function inR(x,z,a,b,c,d){return x>a&&x<c&&z>b&&z<d;}
+function canWalk(x,z){
+  var main=inR(x,z,-5.6,-4.55,5.6,4.55);
+  var back=inR(x,z,1.95,-8.55,5.6,-5.45);
+  var dw=inR(x,z,3.35,-5.6,4.55,-4.4);
+  if(!(main||(S.backUnlocked&&(back||dw))))return false;
+  for(var i=0;i<blockers.length;i++){var b=blockers[i];if(x>b[0]&&z>b[1]&&x<b[2]&&z<b[3])return false;}
+  return true;
+}
+
+var marker=new THREE.Mesh(new THREE.ConeGeometry(0.16,0.32,10),new THREE.MeshBasicMaterial({color:0xefb027}));
+marker.rotation.x=Math.PI;marker.visible=false;scene.add(marker);
+var markObj=null,markUntil=0;
+function pointAt(o){markObj=o;markUntil=Date.now()+6000;marker.visible=true;}
+
+function objective(){
+  if(!S.catMoved)return['三毛猫のソラが何かを抱えて眠っている',cat,'にゃ…(ソラはクッションの上でまるくなっている。そっと撫でてみたら?)'];
+  if(!S.smallKey)return['クッションの上の小さな鍵を拾う',keyM,'にゃあ(ソラがどいたクッションの上で、何かが光っている)'];
+  if(!S.drawerOpen)return['小さな鍵が合いそうな場所を探す',drw,'にゃあ(ソラはレジカウンターの下の引き出しをちらりと見た)'];
+  if(!S.backKey&&!S.lostHeld)return['文庫の棚に逆さまの本が1冊紛れている',lost,'にゃっ(文庫の棚に、1冊だけ逆さまのピンクの絵本が…)'];
+  if(!S.backKey&&S.lostHeld)return['『ねこのパンや』を児童書の棚の空きに戻す',slot,'にゃあ(児童書の棚に、ちょうど1冊分の隙間が空いている)'];
+  if(!S.backUnlocked)return['バックヤードの扉を鍵で開ける',backDoor,'にゃー(ソラは奥の「立入禁止」の扉を見つめている)'];
+  if(!S.power)return['バックヤードのブレーカーを上げる',panel,'にゃっ(バックヤードの奥の壁に、配電盤があるらしい)'];
+  if(!(S.dig.R&&S.dig.B&&S.dig.G&&S.dig.Y))return['フェア台の4冊のしおりの数字を確かめる',fairT,'にゃあ(フェア台の4冊、しおりが挟まっているみたい)'];
+  if(!S.poster)return['数字の順番はフェアのPOPかポスターに',pop,'にゃー(POPに「色の順番」が書いてあったような…)'];
+  return['正面扉のキーパッドに4桁を入力する',kp,'にゃあ!(キーパッドに明かりが灯った。赤→青→緑→黄の順だにゃ)'];
+}
+document.getElementById('catBtn').addEventListener('click',function(){
+  var o=objective();sMeow();S.msg=o[2];pointAt(o[1]);hud();
+});
+
+function say(t){S.msg=t;S.steps++;hud();}
+function dist(o){var p=new THREE.Vector3();o.getWorldPosition(p);return Math.hypot(p.x-player.x,p.z-player.z);}
+function lightsOn(){
+  S.power=true;amb.intensity=0.8;warm.intensity=1.15;byLight.intensity=0.75;
+  scene.fog.near=22;renderer.setClearColor(0x181b26);
+  ceilMats.forEach(function(m){m.color.setHex(0xfff0d8);});
+  kpLamp.material.color.setHex(0x5dcaa5);
+}
+function act(id,obj){
+  if(dist(obj)>3.2){say('少し遠い。もっと近づいてから調べよう。');return;}
+  if(id==='book'){var t=obj.userData.t;
+    var L=['『'+t+'』。ぱらぱらめくってみたが、変わったところはない。','『'+t+'』。棚にきちんと差し戻した。','『'+t+'』。面白そうだが、今は読んでいる場合ではない。'];
+    say(L[S.steps%3]);}
+  else if(id==='cat'){
+    if(!S.catMoved){S.catMoved=true;catTarget={x:-3.4,z:3.7};sMeow();keyM.visible=true;
+      say('三毛猫のソラをそっと撫でると、迷惑そうに伸びをして窓辺へ歩いていった。寝ていたクッションの上に、小さな鍵が残されている。');}
+    else{sMeow();var C=['三毛のソラは窓辺で月を眺めている。茶と黒のぶちが月光に浮かぶ。','ソラは尻尾をゆらして、こちらの奮闘を見守っている。'];say(C[S.steps%2]);}}
+  else if(id==='cushion'){say(S.smallKey?'ソラのお昼寝クッション。まだ温かい。':'ソラのお昼寝クッション。上に何かある。');}
+  else if(id==='skey'){if(!S.smallKey){S.smallKey=true;keyM.visible=false;sPick();say('「小さな鍵」を手に入れた。ソラはこれを抱いて寝ていたらしい。');}}
+  else if(id==='drawer'){
+    if(S.drawerOpen)say('引き出しはもう空だ。');
+    else if(S.smallKey){S.drawerOpen=true;S.light=true;flash.intensity=1.3;if(!S.power)scene.fog.near=17;
+      drw.position.z-=0.25;sUnlock();setTimeout(sPick,250);
+      say('小さな鍵で引き出しが開いた。「懐中電灯」と、店長のメモ:「棚に迷子の児童書が1冊。見つけたら児童書の棚へ戻してあげて」');}
+    else say('レジ下の引き出し。鍵がかかっている。鍵穴はとても小さい。');}
+  else if(id==='lost'){
+    if(!S.lostHeld){S.lostHeld=true;lost.visible=false;sPick();
+      say('文庫の棚に逆さまに差さっていた絵本『ねこのパンや』を抜き取った。これは児童書の棚の本だ。');}}
+  else if(id==='slot'){
+    if(S.placed)say('『ねこのパンや』はもう定位置に収まっている。');
+    else if(S.lostHeld){S.placed=true;S.lostHeld=false;S.backKey=true;slot.visible=false;
+      var pb=new THREE.Mesh(new THREE.BoxGeometry(0.3,0.66,0.48),lost.material);
+      pb.position.copy(slot.position);jidoG.add(pb);
+      sUnlock();setTimeout(sPick,300);
+      say('『ねこのパンや』を隙間に戻すと、カタン、と棚の奥で音がした。棚の下から「バックヤードの鍵」が滑り出てきた。拾った。');}
+    else say('児童書の棚に、ちょうど1冊分の隙間が空いている。ここに戻るべき本が、どこかに紛れているようだ。');}
+  else if(id==='backdoor'){
+    if(S.backUnlocked)say('バックヤードの扉は開いている。');
+    else if(S.backKey){S.backUnlocked=true;backDoor.rotation.y=-1.9;sUnlock();say('バックヤードの鍵を使った。扉が開いた。奥へ進める。');}
+    else say('「関係者以外立入禁止」。施錠されていて開かない。');}
+  else if(id==='breaker'){
+    if(S.power)say('ブレーカーは上がっている。店内は明るい。');
+    else if(!S.light)say('暗くて配電盤の中がよく見えない。手元を照らすものが必要だ。');
+    else{lever.position.y=1.85;lightsOn();sUnlock();
+      say('ブレーカーを上げた。店内の照明が次々と灯り、正面扉のキーパッドの画面にも緑の光が戻った。');}}
+  else if(id==='bookR'||id==='bookB'||id==='bookG'||id==='bookY'){
+    if(!S.light){say('フェア台の面陳列。手元が暗すぎて、中を確かめられない。');return;}
+    var M={bookR:['R','赤い本『紅の航路』。しおりに大きく「8」。'],bookB:['B','青い本『深海図書館』。しおりの数字は「2」。'],bookG:['G','緑の本『苔と暮らす』。しおりの数字は「6」。'],bookY:['Y','黄色い本『ひまわり通り三丁目』。しおりの数字は「4」。']};
+    S.dig[M[id][0]]=true;sPick();say(M[id][1]+' メモしておこう(キーパッドに表示されます)。');}
+  else if(id==='poster'){S.poster=true;say('新刊フェア「色で巡る物語」:「赤 → 青 → 緑 → 黄 の順でお楽しみください」');}
+  else if(id==='desk')say('伝票とスリップの束が散らばった作業机。');
+  else if(id==='diary'){if(!S.light&&!S.power)say('暗くて字が読めない。');else say('店長の日誌:「フェアの並びが、そのまま正面扉の番号になる。しおりを確かめること。」');}
+  else if(id==='boxes')say('「文芸・新刊」の段ボール。下には何もない。');
+  else if(id==='register')say('レジスター。精算済みでドロアは空だ。');
+  else if(id==='board')say('スタッフ連絡板。「ソラのお昼寝クッション新調」「棚の整理は今夜中に」。');
+  else if(id==='clock')say('壁掛け時計は10時12分。閉店からもう1時間以上経った。');
+  else if(id==='closed')say('「本日の営業は終了しました」の札。中にいる身には皮肉なものだ。');
+  else if(id==='stack')say('新刊の平積み。『眠る街』『銀の栞』『猫と月曜日』。POPには「店長イチオシ!」。');
+  else if(id==='plant')say('よく茂ったゴムの木。土は湿っている。誰かが最近水をやったらしい。');
+  else if(id==='glass')say('ガラスの正面扉。外は誰もいない夜の商店街。脇にキーパッドがある。');
+  else if(id==='window')say('ショーウィンドウ。はめ殺しで開かない。月明かりが床に伸びている。');
+  else if(id==='keypad'){
+    if(!S.power){say('キーパッドの画面は真っ暗で、押しても反応がない。電源が来ていないようだ。');return;}
+    S.pad='';showPad(true);hud();}
+}
+
+var padModal=document.getElementById('padModal');
+function showPad(v){padModal.style.display=v?'flex':'none';renderPad();}
+function renderPad(){
+  document.getElementById('padDisp').textContent=S.pad;
+  var chips=[['赤','#e24b4a','R','8'],['青','#5aa3e8','B','2'],['緑','#8ec44a','G','6'],['黄','#efb027','Y','4']].map(function(c){
+    return '<span style="color:'+c[1]+';">'+c[0]+':'+(S.dig[c[2]]?c[3]:'?')+'</span>';
+  }).join('<span style="color:var(--ink-dim);">'+(S.poster?'→':'・')+'</span>');
+  document.getElementById('padHint').innerHTML=chips;
+  var grid=document.getElementById('padgrid');
+  if(!grid.childNodes.length){
+    ['1','2','3','4','5','6','7','8','9','C','0','E'].forEach(function(k){
+      var b=document.createElement('button');
+      b.textContent=k==='C'?'消去':(k==='E'?'解錠':k);
+      if(k==='E'){b.style.background='var(--amber)';b.style.color='var(--night)';b.style.border='none';b.style.fontWeight='600';}
+      b.addEventListener('click',function(){
+        if(k==='C'){S.pad='';renderPad();return;}
+        if(k==='E'){
+          if(S.pad===CODE){S.escaped=true;showPad(false);frontDoor.position.x+=1.5;sWin();winShow();}
+          else{S.pad='';sErr();say('赤いランプが点滅した。番号が違うようだ。');renderPad();}
+          return;}
+        if(S.pad.length<4){tone(500+S.pad.length*60,0.07,'sine',0.04);S.pad+=k;renderPad();}
+      });
+      grid.appendChild(b);
+    });
+  }
+}
+document.getElementById('padClose').addEventListener('click',function(){showPad(false);});
+
+var winModal=document.getElementById('winModal');
+function winShow(){
+  document.getElementById('winText').textContent='「8264」――電子音とともにロックが外れ、夜風が店内に流れ込んだ。窓辺の三毛猫が、見送るように一声鳴いた。行動回数:'+S.steps+' 回';
+  winModal.style.display='flex';
+}
+document.getElementById('btnRetry').addEventListener('click',function(){
+  initState();flash.intensity=0;scene.fog.near=12;renderer.setClearColor(0x0e1017);
+  amb.intensity=0.26;warm.intensity=0.5;byLight.intensity=0;
+  ceilMats.forEach(function(m){m.color.setHex(0x2a2d38);});kpLamp.material.color.setHex(0x3a3d45);
+  backDoor.rotation.y=0;drw.position.z=-0.6;frontDoor.position.x=1.3;
+  lost.visible=true;slot.visible=true;keyM.visible=false;lever.position.y=1.55;
+  cat.position.set(3.2,0.1,3.8);cat.rotation.y=2.2;catTarget=null;
+  player.x=0;player.z=3.6;player.yaw=Math.PI;player.pitch=0;
+  winModal.style.display='none';hud();
+});
+
+function hud(){
+  document.getElementById('goal').textContent=objective()[0];
+  document.getElementById('msg').textContent=S.msg;
+  document.getElementById('steps').textContent='行動 '+S.steps;
+  var inv=[];
+  if(S.smallKey)inv.push('小さな鍵');
+  if(S.light)inv.push('懐中電灯');
+  if(S.lostHeld)inv.push('ねこのパンや');
+  if(S.backKey)inv.push('バックヤードの鍵');
+  document.getElementById('inv').innerHTML=inv.map(function(i){return '<span>'+i+'</span>';}).join('');
+}
+hud();
+
+var mv={f:false,b:false,l:false,r:false};
+addEventListener('keydown',function(e){
+  var k=e.key.toLowerCase();
+  if(['arrowup','arrowdown','arrowleft','arrowright'].indexOf(k)>=0)e.preventDefault();
+  if(k==='w'||k==='arrowup')mv.f=true;if(k==='s'||k==='arrowdown')mv.b=true;
+  if(k==='a'||k==='arrowleft')mv.l=true;if(k==='d'||k==='arrowright')mv.r=true;
+});
+addEventListener('keyup',function(e){
+  var k=e.key.toLowerCase();
+  if(k==='w'||k==='arrowup')mv.f=false;if(k==='s'||k==='arrowdown')mv.b=false;
+  if(k==='a'||k==='arrowleft')mv.l=false;if(k==='d'||k==='arrowright')mv.r=false;
+});
+document.querySelectorAll('#dpad button').forEach(function(el){
+  var d=el.getAttribute('data-d');
+  el.addEventListener('pointerdown',function(e){e.preventDefault();mv[d]=true;});
+  ['pointerup','pointerleave','pointercancel'].forEach(function(ev){el.addEventListener(ev,function(){mv[d]=false;});});
+});
+
+var drag=false,moved=0,px=0,py=0;
+canvas.addEventListener('pointerdown',function(e){drag=true;moved=0;px=e.clientX;py=e.clientY;canvas.setPointerCapture(e.pointerId);});
+canvas.addEventListener('pointermove',function(e){
+  if(!drag)return;
+  var dx=e.clientX-px,dy=e.clientY-py;moved+=Math.abs(dx)+Math.abs(dy);
+  player.yaw-=dx*0.005;player.pitch-=dy*0.004;
+  player.pitch=Math.max(-1.1,Math.min(1.1,player.pitch));
+  px=e.clientX;py=e.clientY;
+});
+var ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
+canvas.addEventListener('pointerup',function(e){
+  drag=false;
+  if(moved>10||S.escaped)return;
+  var r=canvas.getBoundingClientRect();
+  ndc.x=((e.clientX-r.left)/r.width)*2-1;ndc.y=-((e.clientY-r.top)/r.height)*2+1;
+  ray.setFromCamera(ndc,camera);
+  var hits=ray.intersectObjects(picks,true);
+  for(var i=0;i<hits.length;i++){
+    var o=hits[i].object;
+    while(o&&!o.userData.id)o=o.parent;
+    if(o&&o.userData.id){act(o.userData.id,hits[i].object.userData.id?hits[i].object:o);return;}
+  }
+});
+
+document.getElementById('btnStart').addEventListener('click',function(){
+  try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}
+  sMeow();
+  document.getElementById('title').style.display='none';
+});
+
+var clockT=new THREE.Clock(),tt=0;
+function loop(){
+  requestAnimationFrame(loop);
+  var dt=Math.min(clockT.getDelta(),0.05),sp=3.2*dt;tt+=dt;
+  var fx=-Math.sin(player.yaw),fz=-Math.cos(player.yaw);
+  var nx=player.x,nz=player.z;
+  if(mv.f){nx+=fx*sp;nz+=fz*sp;}if(mv.b){nx-=fx*sp;nz-=fz*sp;}
+  if(mv.l){nx+=fz*sp;nz-=fx*sp;}if(mv.r){nx-=fz*sp;nz+=fx*sp;}
+  if(canWalk(nx,player.z))player.x=nx;
+  if(canWalk(player.x,nz))player.z=nz;
+  camera.position.set(player.x,1.5,player.z);
+  camera.rotation.y=player.yaw;camera.rotation.x=player.pitch;
+  if(catTarget){
+    var dx2=catTarget.x-cat.position.x,dz2=catTarget.z-cat.position.z;
+    var d2=Math.hypot(dx2,dz2);
+    if(d2>0.05){cat.position.x+=dx2/d2*1.4*dt;cat.position.z+=dz2/d2*1.4*dt;cat.rotation.y=Math.atan2(dx2,dz2)+Math.PI/2;
+      cat.position.y=0.02+Math.abs(Math.sin(tt*8))*0.04;}
+    else{cat.position.y=0;catTarget=null;cat.rotation.y=-0.9;}
+  }
+  if(slot.visible)slot.material.color.setHex(Math.sin(tt*4)>0?0xefb027:0x854f0b);
+  if(keyM.visible)keyM.rotation.y=tt*1.5;
+  if(marker.visible){
+    if(Date.now()>markUntil)marker.visible=false;
+    else if(markObj){var p=new THREE.Vector3();markObj.getWorldPosition(p);
+      marker.position.set(p.x,Math.max(p.y+0.7,1.2)+Math.sin(tt*5)*0.08,p.z);}
+  }
+  var w=canvas.clientWidth,h=canvas.clientHeight;
+  if(canvas.width!==Math.floor(w*renderer.getPixelRatio())||canvas.height!==Math.floor(h*renderer.getPixelRatio())){
+    renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+  renderer.render(scene,camera);
+}
+loop();
+})();
+</script>
+</body>
+</html>
